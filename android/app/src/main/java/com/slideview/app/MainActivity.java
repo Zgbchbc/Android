@@ -74,7 +74,10 @@ public class MainActivity extends Activity {
                     }
                     String asset=(p==null||p.equals("/"))?"index.html":p.substring(1);
                     String type;
-                    switch(asset){case "index.html":type="text/html";break;case "sw.js":type="application/javascript";break;case "icon.svg":type="image/svg+xml";break;case "manifest.webmanifest":type="application/manifest+json";break;default:return missing();}
+                    switch(asset){case "index.html":type="text/html";break;case "sw.js":type="application/javascript";break;case "icon.svg":type="image/svg+xml";break;case "manifest.webmanifest":type="application/manifest+json";break;default:
+                        if(!asset.matches("vendor/(html2canvas\\.min\\.js|pdfjs/(pdf(\\.worker)?\\.min\\.mjs|cmaps/[A-Za-z0-9._-]+|standard_fonts/[A-Za-z0-9._-]+))"))return missing();
+                        type=asset.endsWith(".mjs")||asset.endsWith(".js")?"application/javascript":"application/octet-stream";
+                    }
                     return new WebResourceResponse(type,"UTF-8",getAssets().open(asset));
                 }catch(Exception e){return missing();}
             }
