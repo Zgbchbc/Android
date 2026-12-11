@@ -2,7 +2,7 @@ name: Build Android APK
 on:
   push:
     branches: [main]
-    paths: [index.html, android/**, .github/workflows/android.yml, icon.svg]
+    paths: [index.html, android/**, .github/workflows/android.yml, icon.svg, sw.js, manifest.webmanifest]
   workflow_dispatch:
 permissions:
   contents: read
