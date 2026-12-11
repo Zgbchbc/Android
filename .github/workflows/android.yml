@@ -2,7 +2,7 @@ name: Build Android APK
 on:
   push:
     branches: [main]
-    paths: [index.html, android/**, .github/workflows/android.yml, icon.svg, sw.js, manifest.webmanifest]
+    paths: [ai-worker.mjs, index.html, android/**, .github/workflows/android.yml, icon.svg, sw.js, manifest.webmanifest]
   workflow_dispatch:
 permissions:
   contents: read
@@ -26,7 +26,7 @@ jobs:
           test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner" || "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'build-tools;35.0.0'
       - name: Bundle pinned offline document modules
         run: |
-          npm install --no-save pdfjs-dist@4.10.38 html2canvas@1.4.1 tesseract.js@6.0.1 tesseract.js-core@6.0.0 @tesseract.js-data/eng@1.0.0 @tesseract.js-data/rus@1.0.0
+          npm install --no-save pdfjs-dist@4.10.38 html2canvas@1.4.1 tesseract.js@6.0.1 tesseract.js-core@6.0.0 @tesseract.js-data/eng@1.0.0 @tesseract.js-data/rus@1.0.0 jspdf@3.0.4 @huggingface/transformers@3.8.1
           mkdir -p vendor/pdfjs
           cp node_modules/pdfjs-dist/legacy/build/pdf.min.mjs node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs vendor/pdfjs/
           cp -r node_modules/pdfjs-dist/cmaps node_modules/pdfjs-dist/standard_fonts vendor/pdfjs/
@@ -40,6 +40,18 @@ jobs:
           cp node_modules/@tesseract.js-data/rus/4.0.0_best_int/rus.traineddata.gz vendor/ocr/lang/
           cp node_modules/tesseract.js/LICENSE.md vendor/ocr/LICENSE.md 2>/dev/null || cp node_modules/tesseract.js/LICENSE vendor/ocr/LICENSE
           cp node_modules/tesseract.js-core/LICENSE vendor/ocr/core/LICENSE 2>/dev/null || true
+          cp node_modules/jspdf/dist/jspdf.umd.min.js vendor/
+          cp node_modules/jspdf/LICENSE vendor/jspdf-LICENSE
+          mkdir -p vendor/ai vendor/models/Xenova/modnet/onnx
+          cp node_modules/@huggingface/transformers/dist/transformers.web.min.js vendor/ai/
+          cp node_modules/@huggingface/transformers/dist/*.wasm node_modules/@huggingface/transformers/dist/*.mjs vendor/ai/
+          cp node_modules/@huggingface/transformers/LICENSE vendor/ai/LICENSE
+          MODEL=https://huggingface.co/Xenova/modnet/resolve/7aaa8a27c987ae9452a60443a7afeb6b2a52843a
+          for FILE in config.json preprocessor_config.json onnx/model.onnx README.md; do
+            curl -fL --retry 2 --connect-timeout 20 --max-time 180 "$MODEL/$FILE" -o "vendor/models/Xenova/modnet/$FILE"
+          done
+          test "$(wc -c < vendor/models/Xenova/modnet/onnx/model.onnx)" -gt 25000000
+          cp node_modules/@huggingface/transformers/LICENSE vendor/models/Xenova/modnet/LICENSE
       - run: gradle -p android :app:assembleDebug --stacktrace
       - name: Verify APK signature and metadata
         run: |
@@ -47,9 +59,9 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | head -15
           unzip -l "$APK" | grep -E "assets/vendor/(pdfjs/pdf(\.worker)?\.min\.mjs|html2canvas\.min\.js)"
-          cp "$APK" SlideView-1.7.apk
+          cp "$APK" SlideView-1.8.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: SlideView-1.7-APK
-          path: SlideView-1.7.apk
+          name: SlideView-1.8-APK
+          path: SlideView-1.8.apk
           if-no-files-found: error
