@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
  <uses-permission android:name="android.permission.INTERNET"/>
- <application android:label="SlideView" android:icon="@drawable/ic_slideview" android:theme="@style/AppTheme" android:allowBackup="false" android:usesCleartextTraffic="false">
+ <application android:label="SlideView" android:icon="@drawable/ic_slideview" android:theme="@style/AppTheme" android:allowBackup="false" android:enableOnBackInvokedCallback="false" android:usesCleartextTraffic="false">
   <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop" android:configChanges="orientation|screenSize|keyboardHidden">
    <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
    <intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><data android:scheme="content"/><data android:mimeType="application/vnd.openxmlformats-officedocument.presentationml.presentation"/><data android:mimeType="application/vnd.openxmlformats-officedocument.presentationml.slideshow"/><data android:mimeType="application/vnd.oasis.opendocument.presentation"/><data android:mimeType="application/pdf"/></intent-filter>
