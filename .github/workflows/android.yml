@@ -26,13 +26,20 @@ jobs:
           test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner" || "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'build-tools;35.0.0'
       - name: Bundle pinned offline document modules
         run: |
-          npm install --no-save pdfjs-dist@4.10.38 html2canvas@1.4.1
+          npm install --no-save pdfjs-dist@4.10.38 html2canvas@1.4.1 tesseract.js@6.0.1 tesseract.js-core@6.0.0 @tesseract.js-data/eng@1.0.0 @tesseract.js-data/rus@1.0.0
           mkdir -p vendor/pdfjs
           cp node_modules/pdfjs-dist/legacy/build/pdf.min.mjs node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs vendor/pdfjs/
           cp -r node_modules/pdfjs-dist/cmaps node_modules/pdfjs-dist/standard_fonts vendor/pdfjs/
           cp node_modules/pdfjs-dist/LICENSE vendor/pdfjs/LICENSE
           cp node_modules/html2canvas/dist/html2canvas.min.js vendor/
           cp node_modules/html2canvas/LICENSE vendor/html2canvas-LICENSE
+          mkdir -p vendor/ocr/core vendor/ocr/lang
+          cp node_modules/tesseract.js/dist/tesseract.min.js node_modules/tesseract.js/dist/worker.min.js vendor/ocr/
+          cp node_modules/tesseract.js-core/*.wasm* vendor/ocr/core/
+          cp node_modules/@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz vendor/ocr/lang/
+          cp node_modules/@tesseract.js-data/rus/4.0.0_best_int/rus.traineddata.gz vendor/ocr/lang/
+          cp node_modules/tesseract.js/LICENSE.md vendor/ocr/LICENSE.md 2>/dev/null || cp node_modules/tesseract.js/LICENSE vendor/ocr/LICENSE
+          cp node_modules/tesseract.js-core/LICENSE vendor/ocr/core/LICENSE 2>/dev/null || true
       - run: gradle -p android :app:assembleDebug --stacktrace
       - name: Verify APK signature and metadata
         run: |
@@ -40,9 +47,9 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | head -15
           unzip -l "$APK" | grep -E "assets/vendor/(pdfjs/pdf(\.worker)?\.min\.mjs|html2canvas\.min\.js)"
-          cp "$APK" SlideView-1.6.apk
+          cp "$APK" SlideView-1.7.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: SlideView-1.6-APK
-          path: SlideView-1.6.apk
+          name: SlideView-1.7-APK
+          path: SlideView-1.7.apk
           if-no-files-found: error
