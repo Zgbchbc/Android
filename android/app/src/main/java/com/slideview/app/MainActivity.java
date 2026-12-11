@@ -120,6 +120,8 @@ public class MainActivity extends Activity {
         web.evaluateJavascript("window.slideViewOpenAndroid && window.slideViewOpenAndroid("+JSONObject.quote(ROOT+"incoming/"+readToken)+","+JSONObject.quote(name)+")",null);
     }
     private class Bridge {
+        @JavascriptInterface public void immersive(boolean enabled){runOnUiThread(()->{if(isFinishing())return;View decor=getWindow().getDecorView();if(android.os.Build.VERSION.SDK_INT>=30){android.view.WindowInsetsController c=getWindow().getInsetsController();if(c!=null){if(enabled){c.setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);c.hide(WindowInsets.Type.systemBars());}else c.show(WindowInsets.Type.systemBars());}}else decor.setSystemUiVisibility(enabled?(View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY):0);frame.requestApplyInsets();});}
+
         @JavascriptInterface public boolean beginSave(String name,String mime){
             synchronized(saveLock){
                 if(saving||name==null||name.length()>240||mime==null||mime.length()>100)return false;
