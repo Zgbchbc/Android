@@ -2,7 +2,7 @@ name: Build Android APK
 on:
   push:
     branches: [main]
-    paths: [ai-worker.mjs, index.html, android/**, .github/workflows/android.yml, icon.svg, sw.js, manifest.webmanifest]
+    paths: [video-worker.mjs, ai-worker.mjs, index.html, android/**, .github/workflows/android.yml, icon.svg, sw.js, manifest.webmanifest]
   workflow_dispatch:
 permissions:
   contents: read
@@ -26,7 +26,7 @@ jobs:
           test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner" || "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'build-tools;35.0.0'
       - name: Bundle pinned offline document modules
         run: |
-          npm install --no-save pdfjs-dist@4.10.38 html2canvas@1.4.1 tesseract.js@6.0.1 tesseract.js-core@6.0.0 @tesseract.js-data/eng@1.0.0 @tesseract.js-data/rus@1.0.0 jspdf@3.0.4 @huggingface/transformers@3.8.1 esbuild@0.25.5
+          npm install --no-save pdfjs-dist@4.10.38 html2canvas@1.4.1 tesseract.js@6.0.1 tesseract.js-core@6.0.0 @tesseract.js-data/eng@1.0.0 @tesseract.js-data/rus@1.0.0 jspdf@3.0.4 @huggingface/transformers@3.8.1 esbuild@0.25.5 @ffmpeg/core@0.12.10
           mkdir -p vendor/pdfjs
           cp node_modules/pdfjs-dist/legacy/build/pdf.min.mjs node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs vendor/pdfjs/
           cp -r node_modules/pdfjs-dist/cmaps node_modules/pdfjs-dist/standard_fonts vendor/pdfjs/
@@ -52,6 +52,10 @@ jobs:
           done
           test "$(wc -c < vendor/models/Xenova/modnet/onnx/model.onnx)" -gt 25000000
           cp node_modules/@huggingface/transformers/LICENSE vendor/models/Xenova/modnet/LICENSE
+          mkdir -p vendor/video
+          cp node_modules/@ffmpeg/core/dist/esm/ffmpeg-core.js node_modules/@ffmpeg/core/dist/esm/ffmpeg-core.wasm vendor/video/
+          printf '%s\n' '@ffmpeg/core 0.12.10 — GPL-2.0-or-later; source and build scripts: https://github.com/ffmpegwasm/ffmpeg.wasm' > vendor/video/SOURCE.txt
+          cp node_modules/@ffmpeg/core/LICENSE* vendor/video/ 2>/dev/null || curl -fL --retry 2 https://www.gnu.org/licenses/old-licenses/gpl-2.0.txt -o vendor/video/LICENSE.txt
       - run: gradle -p android :app:assembleDebug --stacktrace
       - name: Verify APK signature and metadata
         run: |
@@ -59,9 +63,10 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | head -15
           unzip -l "$APK" | grep -E "assets/vendor/(pdfjs/pdf(\.worker)?\.min\.mjs|html2canvas\.min\.js)"
-          cp "$APK" SlideView-1.8.apk
+          unzip -l "$APK" | grep -E "assets/(video-worker\.mjs|vendor/video/ffmpeg-core\.(js|wasm))"
+          cp "$APK" SlideView-1.9.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: SlideView-1.8-APK
-          path: SlideView-1.8.apk
+          name: SlideView-1.9-APK
+          path: SlideView-1.9.apk
           if-no-files-found: error
