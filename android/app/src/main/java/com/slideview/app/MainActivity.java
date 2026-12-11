@@ -30,6 +30,7 @@ public class MainActivity extends Activity {
     private String saveName,saveMime;
     private final Object saveLock=new Object();
     private boolean saving=false;
+    private long written=0;
     private File temp;
     private View videoView;
     private WebChromeClient.CustomViewCallback videoCallback;
@@ -49,7 +50,7 @@ public class MainActivity extends Activity {
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false);
-        settings.setAllowContentAccess(false);
+        settings.setAllowContentAccess(true);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         settings.setMediaPlaybackRequiresUserGesture(true);
         settings.setJavaScriptCanOpenWindowsAutomatically(false);
@@ -121,24 +122,25 @@ public class MainActivity extends Activity {
                 if(saving||name==null||name.length()>240||mime==null||mime.length()>100)return false;
                 try{
                     temp=File.createTempFile("slideview-", ".tmp",getCacheDir());
-                    output=new BufferedOutputStream(new FileOutputStream(temp));saveName=name.replaceAll("[/\\\\\\p{Cntrl}]","_");saveMime=mime;saving=true;return true;
+                    output=new BufferedOutputStream(new FileOutputStream(temp));written=0;saveName=name.replaceAll("[/\\\\\\p{Cntrl}]","_");saveMime=mime;saving=true;return true;
                 }catch(Exception e){cleanup();return false;}
             }
         }
         @JavascriptInterface public boolean writeChunk(String data){
             synchronized(saveLock){
                 if(!saving||output==null||data==null||data.length()>500000)return false;
-                try{byte[] bytes=Base64.getDecoder().decode(data);if(temp.length()+bytes.length>250L*1024*1024)throw new IOException("Too large");output.write(bytes);return true;}catch(Exception e){cleanup();return false;}
+                try{byte[] bytes=Base64.getDecoder().decode(data);if(written+bytes.length>250L*1024*1024)throw new IOException("Too large");output.write(bytes);written+=bytes.length;return true;}catch(Exception e){cleanup();return false;}
             }
         }
         @JavascriptInterface public void finishSave(){
-            synchronized(saveLock){if(!saving||output==null)return;try{output.close();output=null;}catch(Exception e){cleanup();return;}}
-            runOnUiThread(()->{try{Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType(saveMime.isEmpty()?"application/octet-stream":saveMime);i.putExtra(Intent.EXTRA_TITLE,saveName);startActivityForResult(i,SAVE);}catch(Exception e){synchronized(saveLock){cleanup();}toast("Не удалось открыть сохранение");}});
+            synchronized(saveLock){if(!saving||output==null)return;try{output.close();output=null;}catch(Exception e){cleanup();saveResult(false,"Ошибка записи файла");return;}}
+            runOnUiThread(()->{try{Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType(saveMime.isEmpty()?"application/octet-stream":saveMime);i.putExtra(Intent.EXTRA_TITLE,saveName);startActivityForResult(i,SAVE);}catch(Exception e){synchronized(saveLock){cleanup();}saveResult(false,"Не удалось открыть сохранение");}});
         }
         @JavascriptInterface public void abortSave(){synchronized(saveLock){cleanup();}}
         @JavascriptInterface public void openExternal(String url){runOnUiThread(()->{try{Uri u=Uri.parse(url);if("https".equals(u.getScheme())||"http".equals(u.getScheme()))startActivity(new Intent(Intent.ACTION_VIEW,u));}catch(Exception e){toast("Не удалось открыть ссылку");}});}
         @JavascriptInterface public void incomingDone(){pendingRead=null;}
     }
+    private void saveResult(boolean ok,String message){runOnUiThread(()->{toast(message);if(web!=null&&!isFinishing())web.evaluateJavascript("window.slideViewSaveResult && window.slideViewSaveResult("+ok+","+JSONObject.quote(message)+")",null);});}
     private void cleanup(){try{if(output!=null)output.close();}catch(Exception ignored){}output=null;if(temp!=null)temp.delete();temp=null;saving=false;}
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
@@ -146,8 +148,8 @@ public class MainActivity extends Activity {
         if(request==SAVE){synchronized(saveLock){
             if(result==RESULT_OK&&data!=null&&data.getData()!=null&&temp!=null){
                 final Uri destination=data.getData();final File source=temp;
-                new Thread(()->{boolean ok=false;try(InputStream in=new FileInputStream(source);OutputStream out=getContentResolver().openOutputStream(destination,"w")){if(out==null)throw new IOException();byte[] buffer=new byte[65536];int n;while((n=in.read(buffer))!=-1)out.write(buffer,0,n);ok=true;}catch(Exception ignored){}finally{synchronized(saveLock){cleanup();}toast(ok?"Файл сохранён":"Ошибка сохранения");}}).start();
-            }else{cleanup();toast("Сохранение отменено");}
+                new Thread(()->{boolean ok=false;try(InputStream in=new FileInputStream(source);OutputStream out=getContentResolver().openOutputStream(destination,"w")){if(out==null)throw new IOException();byte[] buffer=new byte[65536];int n;while((n=in.read(buffer))!=-1)out.write(buffer,0,n);ok=true;}catch(Exception ignored){}finally{synchronized(saveLock){cleanup();}saveResult(ok,ok?"Файл сохранён":"Ошибка сохранения");}}).start();
+            }else{cleanup();saveResult(false,"Сохранение отменено");}
         }}
     }
     @Override public void onBackPressed(){if(videoView!=null){hideVideo();return;}web.evaluateJavascript("window.slideViewBackAndroid ? window.slideViewBackAndroid() : false",v->{if(!"true".equals(v))new AlertDialog.Builder(this).setMessage("Закрыть SlideView?").setPositiveButton("Закрыть",(d,w)->finish()).setNegativeButton("Отмена",null).show();});}
