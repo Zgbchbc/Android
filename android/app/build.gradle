@@ -9,10 +9,27 @@ android {
    versionCode 18
    versionName '1.8'
  }
- sourceSets { main { assets.srcDirs += ["${buildDir}/generated/slideviewAssets"] } }
+ sourceSets { main { assets.srcDirs += ["${buildDir}/generated/slideviewAssets"]; res.srcDirs += ["${buildDir}/generated/slideviewIcon"] } }
 }
 tasks.register('copySlideView', Copy) {
  from(rootProject.projectDir.parentFile) { include 'index.html', 'sw.js', 'manifest.webmanifest', 'icon.svg', 'ai-worker.mjs', 'vendor/**' }
  into layout.buildDirectory.dir('generated/slideviewAssets')
 }
 tasks.named('preBuild').configure { dependsOn tasks.named('copySlideView') }
+
+tasks.register('generateSlideViewIcon') {
+ def src = rootProject.projectDir.parentFile.toPath().resolve('icon.svg').toFile()
+ def dest = layout.buildDirectory.file('generated/slideviewIcon/drawable-nodpi/sv_icon18.webp')
+ inputs.file(src)
+ outputs.file(dest)
+ doLast {
+   def matcher = (src.getText('UTF-8') =~ /data:image\/webp;base64,([A-Za-z0-9+\/=]+)/)
+   if (!matcher.find()) throw new GradleException('Missing embedded SlideView logo')
+   def bytes = java.util.Base64.getDecoder().decode(matcher.group(1))
+   if (bytes.length < 1000 || new String(bytes, 0, 4, 'US-ASCII') != 'RIFF') throw new GradleException('Invalid icon')
+   def file = dest.get().asFile
+   file.parentFile.mkdirs()
+   file.bytes = bytes
+ }
+}
+tasks.named('preBuild').configure { dependsOn tasks.named('generateSlideViewIcon') }
