@@ -24,15 +24,25 @@ jobs:
           echo "$ANDROID_HOME"
           test -f "$ANDROID_HOME/platforms/android-35/android.jar" || "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-35'
           test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner" || "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'build-tools;35.0.0'
+      - name: Bundle pinned offline document modules
+        run: |
+          npm install --no-save pdfjs-dist@4.10.38 html2canvas@1.4.1
+          mkdir -p vendor/pdfjs
+          cp node_modules/pdfjs-dist/legacy/build/pdf.min.mjs node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs vendor/pdfjs/
+          cp -r node_modules/pdfjs-dist/cmaps node_modules/pdfjs-dist/standard_fonts vendor/pdfjs/
+          cp node_modules/pdfjs-dist/LICENSE vendor/pdfjs/LICENSE
+          cp node_modules/html2canvas/dist/html2canvas.min.js vendor/
+          cp node_modules/html2canvas/LICENSE vendor/html2canvas-LICENSE
       - run: gradle -p android :app:assembleDebug --stacktrace
       - name: Verify APK signature and metadata
         run: |
           APK=android/app/build/outputs/apk/debug/app-debug.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | head -15
-          cp "$APK" SlideView-1.5.apk
+          unzip -l "$APK" | grep -E "assets/vendor/(pdfjs/pdf(\.worker)?\.min\.mjs|html2canvas\.min\.js)"
+          cp "$APK" SlideView-1.6.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: SlideView-1.5-APK
-          path: SlideView-1.5.apk
+          name: SlideView-1.6-APK
+          path: SlideView-1.6.apk
           if-no-files-found: error
