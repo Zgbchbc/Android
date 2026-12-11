@@ -1,0 +1,54 @@
+name: SlideView design screenshots
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/design-screenshots.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  screenshots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - name: Capture actual application UI
+        run: |
+          mkdir -p screenshots
+          node <<'NODE'
+          const {chromium}=require('playwright'),http=require('http'),fs=require('fs'),path=require('path');
+          const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://127.0.0.1'),p=path.resolve(u.pathname==='/'?'index.html':'.'+u.pathname);if(!p.startsWith(process.cwd()+path.sep)||!fs.existsSync(p)||!fs.statSync(p).isFile()){res.writeHead(404);return res.end()}res.setHeader('Content-Type',({'.html':'text/html; charset=utf-8','.js':'application/javascript','.mjs':'application/javascript','.svg':'image/svg+xml','.webmanifest':'application/manifest+json'})[path.extname(p)]||'application/octet-stream');fs.createReadStream(p).pipe(res)});
+          (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const b=await chromium.launch({headless:true,args:['--no-sandbox']});try{
+          const ctx=await b.newContext({viewport:{width:430,height:932},isMobile:true,hasTouch:true,deviceScaleFactor:2});
+          const p=await ctx.newPage();p.on('dialog',d=>d.accept());p.on('pageerror',e=>console.log('PAGE ERROR '+e.message));p.setDefaultTimeout(5000);
+          const base='http://127.0.0.1:'+server.address().port+'/';
+          const click=id=>p.locator('#'+id).click(),tab=t=>p.locator('.tools-tabs button').filter({hasText:t}).click();
+          const shot=async n=>{await p.waitForTimeout(170);await p.screenshot({path:'screenshots/'+n+'.png',animations:'disabled'});console.log('CAPTURE '+n)};
+          const safe=async(n,fn)=>{try{await fn();await shot(n)}catch(e){console.log('SKIP '+n+' '+e.message)}};
+          await p.goto(base);await p.locator('#newDeck').waitFor();
+          await shot('01-home');
+          await click('newDeck');await shot('02-templates');await p.locator('[data-template="black"]').click();await p.locator('#author').waitFor();
+          await p.locator('#slide > .item').first().click();await tab('Текст');await click('editTextNow');await p.locator('#fields textarea').first().fill('SlideView — дизайн');await click('apply');
+          await p.locator('#slide > .item').nth(1).click();await click('editTextNow');await p.locator('#fields textarea').first().fill('Презентации • графика • документы');await click('apply');
+          await tab('Слайды');await shot('03-editor');
+          await tab('Вставка');await shot('04-insert');await tab('Текст');await shot('05-text');await tab('Объекты');await shot('06-objects');await tab('Макет');await shot('07-layout');
+          await tab('Анимация');await shot('08-animation-tab');await click('motionOpen');await p.selectOption('#objectEffect','path');await shot('09-motion-settings');await click('motionCancel');
+          await tab('Слайды');await click('themesOpen18');await shot('10-themes');await click('themeClose18');await click('exportOpen18');await shot('11-export');await click('exportCancel18');await click('videoOpen19');await shot('12-mp4');await click('videoClose19');
+          await tab('Вставка');await click('iconsOpen18');await shot('13-icons');await click('iconClose18');await click('aiOpen18');await shot('14-local-ai');await click('aiClose18');await click('ocrOpen17');await shot('15-ocr');await click('ocrClose17');
+          await click('studioOpen');await p.locator('#studio').waitFor();await shot('16-graphics-studio');await p.locator('#stCanvas').scrollIntoViewIfNeeded();const c=await p.locator('#stCanvas').boundingBox();await p.mouse.move(c.x+c.width*.2,c.y+c.height*.3);await p.mouse.down();await p.mouse.move(c.x+c.width*.8,c.y+c.height*.6,{steps:10});await p.mouse.up();await p.locator('#brushPreset17').scrollIntoViewIfNeeded();await shot('17-brushes-and-layers');await click('curvesOpen17');await shot('18-color-curves');await click('curveCancel17');await click('stClose');
+          await tab('Слайды');await click('librarySave17');await p.waitForFunction(()=>document.querySelector('#status').textContent.includes('Версия сохранена'));await click('homeBack');await p.locator('#home').waitFor();await click('libraryHome17');await shot('19-document-library');await click('libClose17');await click('navSettings11');await shot('20-settings');await click('closeSettings11');
+          const desktop=await b.newContext({viewport:{width:1440,height:900},deviceScaleFactor:1});const d=await desktop.newPage();await d.goto(base);await d.locator('#newDeck').waitFor();await d.screenshot({path:'screenshots/21-desktop-home.png'});await d.locator('#newDeck').click();await d.locator('[data-template="blue"]').click();await d.locator('#author').waitFor();await d.screenshot({path:'screenshots/22-desktop-editor.png'});console.log('CAPTURE desktop');
+          await desktop.close();await ctx.close();
+          }finally{await b.close();server.close()}})().catch(e=>{console.error(e);process.exitCode=1});
+          NODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SlideView-1.9-design-screenshots
+          path: screenshots/
+          if-no-files-found: error
