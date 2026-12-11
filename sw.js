@@ -1,0 +1,6 @@
+const CACHE='slideview-shell-v09-1';
+const BASE=new URL('./',self.location.href);
+const SHELL=['./','./index.html','./manifest.webmanifest','./icon.svg'].map(p=>new URL(p,BASE).href);
+self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()))});
+self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('slideview-shell-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
+self.addEventListener('fetch',e=>{let r=e.request,u=new URL(r.url);if(r.method!=='GET'||u.origin!==BASE.origin||!u.pathname.startsWith(BASE.pathname))return;if(r.mode==='navigate'){e.respondWith((async()=>{try{let response=await fetch(r);if(response.ok){let c=await caches.open(CACHE);await c.put(new URL('./index.html',BASE).href,response.clone())}return response}catch{let c=await caches.open(CACHE);return await c.match(new URL('./index.html',BASE).href)||Response.error()}})());return}if(!SHELL.includes(u.href))return;e.respondWith((async()=>{let c=await caches.open(CACHE),hit=await c.match(r);if(hit)return hit;let response=await fetch(r);if(response.ok)await c.put(r,response.clone());return response})())});
