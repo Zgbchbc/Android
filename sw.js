@@ -1,4 +1,4 @@
-const CACHE='slideview-shell-v12-1';
+const CACHE='slideview-shell-v13-1';
 const BASE=new URL('./',self.location.href);
 const SHELL=['./','./index.html','./manifest.webmanifest','./icon.svg'].map(p=>new URL(p,BASE).href);
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()))});
