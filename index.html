@@ -61,14 +61,14 @@ q('delSlide').onclick=nativeOnly(()=>{if(S.slides.length===1)return msg('Нуж�
 function moveSlide(d){let i=S.index,j=i+d;if(j<0||j>=S.slides.length)return;checkpoint();[S.slides[i],S.slides[j]]=[S.slides[j],S.slides[i]];S.index=j;changed()}
 q('moveSlideUp').onclick=nativeOnly(()=>moveSlide(-1));q('moveSlideDown').onclick=nativeOnly(()=>moveSlide(1));
 function addItem(i){checkpoint();A.mode='single';let items=S.slides[S.index].items;items.push(i);A.selected=items.length-1;changed()}
-q('addText').onclick=nativeOnly(()=>addItem(makeText('Новый текст',100,160,450,110,28)));
+q('addText').onclick=nativeOnly(()=>{let s=S.slides[S.index],b=s.bgSpec||{},c=contrastText(b.c||'#ffffff'),it=makeText('Новый текст',s.w*.1,s.h*.28,s.w*.65,s.h*.2,28);it.ps[0].parts[0]=formatRun('Новый текст',28,c);addItem(it)});
 q('addRect').onclick=nativeOnly(()=>addItem({x:120,y:150,w:300,h:150,fill:'#88aaff',geom:'rect'}));
 q('addEllipse').onclick=nativeOnly(()=>addItem({x:120,y:150,w:180,h:180,fill:'#88aaff',geom:'ellipse'}));
 q('addImg').onclick=async()=>{if(!A.native)return;try{let i=await inputImage();if(i)addItem({x:100,y:100,w:400,h:260,url:i.data,ext:i.ext})}catch(e){msg(e.message,true)}};
 q('delItem').onclick=nativeOnly(()=>{if(!active())return;checkpoint();S.slides[S.index].items.splice(A.selected,1);A.selected=-1;changed()});
 function fmt(fn){let i=active();if(!i?.ps)return;checkpoint();for(let p of i.ps)for(let r of p.parts)fn(r.pr,p);changed()}
 q('fontSize').onchange=()=>fmt(pr=>pr.setAttribute('sz',Math.max(8,Math.min(120,Number(q('fontSize').value)||28))*100));
-q('fontColor').onchange=()=>fmt(pr=>{let f=one(pr,'solidFill');if(f)f.remove();append(pr,'<a:solidFill xmlns:a="'+D+'"><a:srgbClr val="'+hex(q('fontColor').value)+'"/></a:solidFill>')});
+q('fontColor').onchange=()=>fmt(pr=>{let f=one(pr,'solidFill'),n=pr.ownerDocument.importNode(xml('<a:solidFill xmlns:a="'+D+'"><a:srgbClr val="'+hex(q('fontColor').value)+'"/></a:solidFill>').documentElement,true);if(f)f.replaceWith(n);else pr.insertBefore(n,pr.firstChild)});
 q('boldText').onclick=()=>{let b=attr(active()?.ps?.[0]?.parts?.[0]?.pr,'b')==='1';fmt(pr=>pr.setAttribute('b',b?'0':'1'))};
 q('italicText').onclick=()=>{let b=attr(active()?.ps?.[0]?.parts?.[0]?.pr,'i')==='1';fmt(pr=>pr.setAttribute('i',b?'0':'1'))};
 q('alignText').onclick=()=>{let i=active();if(!i?.ps)return;checkpoint();for(let p of i.ps){let a=attr(one(p.p,'pPr'),'algn'),n=a==='ctr'?'r':a==='r'?'l':'ctr';p.p=xml('<a:p xmlns:a="'+D+'"><a:pPr algn="'+n+'"/></a:p>').documentElement}changed()};
@@ -124,6 +124,7 @@ return Zip.prototype.save.call({map:files,get:async p=>files.get(p).bytes},new M
 q('save').onclick=async()=>{if(!A.native&&!S.zip)return;q('save').disabled=true;try{let raw=A.native?await exportDeck():await S.zip.save(new Map([...S.changed].map(p=>[p,serialize(S.docs.get(p))]))),name=A.native?S.file.name:S.file.name.replace(/(\.[^.]+)$/,'-edited$1'),mime=/\.odp$/i.test(name)?'application/vnd.oasis.opendocument.presentation':/\.ppsx$/i.test(name)?'application/vnd.openxmlformats-officedocument.presentationml.slideshow':'application/vnd.openxmlformats-officedocument.presentationml.presentation',b=new Blob([raw],{type:mime}),u=URL.createObjectURL(b),a=document.createElement('a');S.urls.push(u);a.href=u;a.download=name;a.click();S.dirty=false;q('dirty').textContent='';msg('Сохранена копия: '+name);remember(new File([b],name))}catch(e){msg('Ошибка сохранения: '+e.message,true)}finally{q('save').disabled=false}};
 
 /* SlideView 0.3 mobile editor */
+function contrastText(c){let a=/^#([0-9a-f]{6})$/i.exec(c||'');if(!a)return '#222222';let n=parseInt(a[1],16),rgb=[n>>16,(n>>8)&255,n&255].map(x=>{x/=255;return x<=.04045?x/12.92:Math.pow((x+.055)/1.055,2.4)});return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2]<.179?'#ffffff':'#111111'}
 const safeColor=c=>/^#[0-9a-f]{6}$/i.test(c||'')?c:'#ffffff';
 const safeImage=u=>typeof u==='string'&&u.length<12000000&&/^data:image\/(?:png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(u);
 const bounded=(n,min,max,fallback)=>typeof n==='number'&&Number.isFinite(n)?Math.min(max,Math.max(min,n)):fallback;
@@ -139,7 +140,7 @@ groups.forEach(([title,ids],i)=>{let b=document.createElement('button');b.textCo
 let hint=document.createElement('p');hint.className='native-hint';hint.textContent='Коснись объекта для выбора. Перетаскивай выделенный объект пальцем; текст меняется на вкладке «Текст».';
 q('author').append(hint);
 q('editTextNow').onclick=()=>{let i=active();if(i?.ps?.some(p=>p.parts.length))edit(i)};
-q('fontFamily').onchange=()=>fmt(pr=>{let old=one(pr,'latin');if(old)old.remove();append(pr,'<a:latin xmlns:a="'+D+'" typeface="'+esc(q('fontFamily').value)+'"/>')});
+q('fontFamily').onchange=()=>fmt(pr=>{let old=one(pr,'latin'),n=pr.ownerDocument.importNode(xml('<a:latin xmlns:a="'+D+'" typeface="'+esc(q('fontFamily').value)+'"/>').documentElement,true);if(old)old.replaceWith(n);else pr.insertBefore(n,kids(pr).find(x=>['ea','cs','sym','hlinkClick','hlinkMouseOver','extLst'].includes(x.localName))||null)});
 q('underlineText').onclick=()=>{let u=attr(active()?.ps?.[0]?.parts?.[0]?.pr,'u')==='sng';fmt(pr=>pr.setAttribute('u',u?'none':'sng'))};
 function layer(front){let i=active();if(!i)return;checkpoint();let a=S.slides[S.index].items;a.splice(A.selected,1);if(front){a.push(i);A.selected=a.length-1}else{a.unshift(i);A.selected=0}changed()}
 q('layerFront').onclick=nativeOnly(()=>layer(true));q('layerBack').onclick=nativeOnly(()=>layer(false));
@@ -153,6 +154,7 @@ function finishDrag(e){if(!drag||drag.id!==e.pointerId)return;let d=drag;drag=nu
 q('slide').addEventListener('pointerup',finishDrag);q('slide').addEventListener('pointercancel',finishDrag);
 q('slide').addEventListener('click',e=>{if(suppressClick){e.stopImmediatePropagation();return}if(A.native&&e.target===q('slide'))selectObject(-1)},true);
 q('slide').addEventListener('touchend',e=>{if(A.native)e.stopPropagation()});
+q('slide').addEventListener('touchstart',e=>{if(A.native)e.stopPropagation()},{passive:true});
 document.body.insertAdjacentHTML('beforeend','<dialog id="templatesDialog"><h2>Новая презентация</h2><label>Пропорции</label><select id="slideRatio"><option value="wide">16:9 — широкий экран</option><option value="classic">4:3 — классический</option><option value="vertical">9:16 — вертикальный</option></select><label>Стиль</label><div class="templates"><button class="template-white" data-template="white">Минимализм<br>Белый фон</button><button class="template-black" data-template="black">Тёмная<br>Белый текст</button><button class="template-blue" data-template="blue">Деловая<br>Синий фон</button><button class="template-warm" data-template="warm">Тёплая<br>Бежевый фон</button></div><div class="toolbar"><button id="blankTemplate">Пустой слайд</button><button id="templateCancel">Отмена</button></div></dialog>');
 function createTemplate(key){let configs={white:['#ffffff','#222222'],black:['#111111','#ffffff'],blue:['#203963','#ffffff'],warm:['#f1d7bc','#422c23']},colors=configs[key]||configs.white,ratio=q('slideRatio').value,[w,h]=ratio==='classic'?[960,720]:ratio==='vertical'?[540,960]:[960,540];reset();A.native=true;S.file={name:'Моя презентация.pptx'};let slide={w,h,bgSpec:{type:'solid',c:colors[0]},bg:colors[0],items:[]};if(key!=='blank'){let title=makeText('Заголовок',w*.07,h*.13,w*.86,h*.22,36),body=makeText('Добавь свой текст',w*.07,h*.41,w*.86,h*.44,24);for(let it of [title,body])it.ps[0].parts[0]=formatRun(val(it.ps[0].parts[0].n),it===title?36:24,colors[1],it===title);slide.items.push(title,body)}S.slides=[slide];S.dirty=true;q('templatesDialog').close();switchTab(0);render();msg('Презентация создана. Черновик сохраняется в браузере.')}
 q('newDeck').onclick=()=>{if(S.dirty&&!confirm('Начать новую презентацию? Текущий черновик может быть заменён.'))return;q('templatesDialog').showModal()};
