@@ -49,7 +49,7 @@ function state(){return structuredClone({name:S.file?.name||'Презентац�
 function restore(v){S.file={name:v.name};S.slides=v.slides.map(s=>({...s,items:s.items.map(i=>({...i,ps:i.ps?.map(p=>({p:p.p?xml(p.p).documentElement:null,parts:p.parts.map(r=>({n:document.createTextNode(r.t),pr:r.pr?xml(r.pr).documentElement:null}))}))}))}));S.index=Math.max(0,Math.min(v.index,S.slides.length-1));A.selected=-1}
 function checkpoint(){if(!A.native)return;pushHistory15(A.undo,state());A.redo=[]}
 function changed(){S.dirty=true;render()}
-function active(){return S.slides[S.index]?.items[A.selected]}
+function active(){return S.slides[S.index]?.items?.[A.selected]}
 function nativeOnly(fn){return ()=>{if(!A.native){msg('Этот инструмент доступен в собственных презентациях SlideView.',true);return}try{fn()}catch(e){msg(e.message,true)}}}
 q('apply').onclick=()=>{if(A.native)checkpoint();origApply()};
 q('homeBack').onclick=()=>{if(S.dirty&&!confirm('Вернуться без сохранения изменений?'))return;reset();q('work').hidden=true;q('home').hidden=false;msg('');refreshHistory()};
@@ -1055,7 +1055,7 @@ const selectionBox23=document.createElement('div');selectionBox23.className='sel
 const selectionText23=document.createElement('div');selectionText23.className='selection-copy23';selectionText23.append(selection11);
 const selectionAction23=newButton11('selectionAction23','move','Изменить',()=>{let it=active();if(!it)return;switchTab(it.ps?2:3);q(it.ps?'editTextNow':'moveObj').click()});
 selectionBox23.append(selectionText23,selectionAction23);author21.insertBefore(selectionBox23,tabs);
-function selectionUpdate23(){let it=active();selectionBox23.hidden=!(A.native&&A.mode==='single'&&it);if(it)button11(selectionAction23,it.ps?'text':'move',it.ps?'Текст':'Размер')}
+function selectionUpdate23(){let it=A.native&&A.mode==='single'?active():null;selectionBox23.hidden=!it;if(it)button11(selectionAction23,it.ps?'text':'move',it.ps?'Текст':'Размер')}
 const selectionPrev23=selectObject;selectObject=function(i){selectionPrev23(i);selectionUpdate23()};
 const renderPrev23=render;render=async function(){await renderPrev23();if(!work21.hidden){selectionUpdate23();let f=S.file?.name||'';let ext=f.includes('.')?f.split('.').pop().toUpperCase():'SV';workTitle21.dataset.format=ext}};
 /* Studio inspector: cleaner controls, canvas remains the focus. */
